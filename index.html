@@ -145,6 +145,11 @@ const localWorker = {
           else data.evidence.unshift({id,at,...values});
           break;
         }
+        case 'removeGoal':
+          if (!data.goals.some(item => item.id === id)) return json({error:'Dit leerdoel bestaat niet meer.'},404);
+          data.goals = data.goals.filter(item => item.id !== id);
+          data.evidence = data.evidence.filter(item => item.goal !== id);
+          break;
         case 'removeEvidence':
           data.evidence = data.evidence.filter(item => item.id !== id);
           break;
@@ -330,7 +335,7 @@ function render() {
     html = head('Portfolio','Bekijk per leerdoel wat je hebt gedaan en geleerd.',newGoal)+
       (goals.length?`<div class="stack">${goals.map(goal=>{
         const items=evidence.filter(item=>item.goal===goal.id);
-        return `<section class="panel group" id="goal-${esc(goal.id)}"><div class="row"><div><h2>${esc(goal.title)}</h2><p>${esc(goal.note)}</p><p class="meta">${count(items.length,'bewijsstuk','bewijsstukken')}</p></div><div class="group-actions">${button('Bewerken','goal',goal.id,true)}${button('Bewijs toevoegen','evidence',goal.id,false,true)}</div></div>
+        return `<section class="panel group" id="goal-${esc(goal.id)}"><div class="row"><div><h2>${esc(goal.title)}</h2><p>${esc(goal.note)}</p><p class="meta">${count(items.length,'bewijsstuk','bewijsstukken')}</p></div><div class="group-actions">${button('Bewerken','goal',goal.id,true)}${button('Verwijderen','removeGoal',goal.id,true)}${button('Bewijs toevoegen','evidence',goal.id,false,true)}</div></div>
         ${items.length?`<div class="stack">${items.map(item=>{
           const file=files.find(record=>record.id===item.file);
           return `<article class="item"><div class="row"><div><h3>${esc(item.title)}</h3><p class="meta">${date(item.at)}</p></div><div class="group-actions">${button('Bewerken','editEvidence',item.id,true)}${button('Verwijderen','removeEvidence',item.id,true)}</div></div>${item.note?`<p>${esc(item.note)}</p>`:''}${file?fileLink(file,file.name,true):''}</article>`;
@@ -357,6 +362,13 @@ function show(kind,id) {
     fields='<label for="file">Bestand (maximaal 25 MB)</label><input id="file" name="upload" type="file" required>';
     submit.textContent='Uploaden';
     action={kind,project:id};
+  } else if (kind==='removeGoal') {
+    const goal=goals.find(entry=>entry.id===id);
+    const linked=evidence.filter(entry=>entry.goal===id).length;
+    title='Leerdoel verwijderen';
+    fields=`<p>Wil je <strong>${esc(goal.title)}</strong> definitief verwijderen?</p>`;
+    if (linked) fields+=`<p>Hiermee verwijder je ook ${count(linked,'gekoppeld bewijsstuk','gekoppelde bewijsstukken')}. Bestanden blijven in hun projectmap staan.</p>`;
+    submit.textContent='Verwijderen';
   } else if (kind==='removeFile'||kind==='removeEvidence') {
     const item=(kind==='removeFile'?files:evidence).find(entry=>entry.id===id);
     title=kind==='removeFile'?'Bestand verwijderen':'Bewijsstuk verwijderen';
@@ -420,6 +432,7 @@ form.addEventListener('submit',async event=>{
     workspace=await api({method:'POST',headers,body});
     dialog.close();
     if (kind==='project'&&!id) location.hash='projecten/'+workspace.data.projects[0].id;
+    if (kind==='removeGoal') location.hash='portfolio';
     if (kind==='evidence') location.hash='portfolio/'+payload.goal;
     render();
     notify(kind==='upload'?'Bestand geüpload':kind.startsWith('remove')?'Verwijderd':'Opgeslagen');
