@@ -82,7 +82,7 @@ const localWorker = {
     }
     const user = request.headers.get('oai-authenticated-user-id');
     if (!user) return json({error:'Log in met ChatGPT om je werkplek te openen.'},401);
-    if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) {
+    if (request.method !== 'GET' && !env.LOCAL_BROWSER && request.headers.get('Origin') !== url.origin) {
       return json({error:'Deze aanvraag is geweigerd.'},403);
     }
     const prefix = 'users/'+encodeURIComponent(user)+'/';
@@ -228,7 +228,7 @@ const localFetch = (path,options={})=>{
   const headers=new Headers(options.headers);
   headers.set('Origin',origin);
   headers.set('oai-authenticated-user-id','local');
-  return localWorker.fetch(new Request(origin+path,{...options,headers}),{BUCKET:bucket});
+  return localWorker.fetch(new Request(origin+path,{...options,headers}),{BUCKET:bucket,LOCAL_BROWSER:true});
 };
 document.addEventListener('click',async event=>{
   const link=event.target.closest('a[download]');
